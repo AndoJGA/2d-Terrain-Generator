@@ -1,0 +1,90 @@
+#include "perlin.h"
+#include <cmath>
+#include <numeric>
+#include <algorithm>
+#include <random>
+
+PerlinNoise::PerlinNoise(unsigned int seed)
+{
+    p.resize(256);
+    std::iota(p.begin(), p.end(), 0);
+
+    std::mt19937 engine(seed == 0 ? std::random_device{}() : seed);
+    std::shuffle(p.begin(), p.end(), engine);
+
+    p.insert(p.end(), p.begin(), p.end());
+}
+
+double PerlinNoise::noise(double x, double y) const
+{
+    int X = static_cast<int>(std::floor(x)) & 255;
+    int Y = static_cast<int>(std::floor(y)) & 255;
+
+    double xf = x - std::floor(x);
+    double yf = y - std::floor(y);
+
+    double u = fade(xf);
+    double v = fade(yf);
+
+    int aa = p[p[X] + Y];
+    int ab = p[p[X] + Y + 1];
+    int ba = p[p[X + 1] + Y];
+    int bb = p[p[X + 1] + Y + 1];
+
+    double x1 = lerp(grad(aa, xf, yf),
+                      grad(ba, xf - 1, yf), u);
+    double x2 = lerp(grad(ab, xf, yf - 1),
+                      grad(bb, xf - 1, yf - 1), u);
+
+    return lerp(x1, x2, v);
+}
+
+double PerlinNoise::noise01(double x, double y) const
+{
+    return (noise(x, y) + 1.0) * 0.5;
+}
+
+double PerlinNoise::fbm(double x, double y, int octaves,
+                         double persistence, double lacunarity) const
+{
+    double total = 0.0;
+    double frequency = 1.0;
+    double amplitude = 1.0;
+    double maxValue = 0.0;
+
+    for (int i = 0; i < octaves; ++i)
+    {
+        total += noise(x * frequency, y * frequency) * amplitude;
+        maxValue += amplitude;
+        amplitude *= persistence;
+        frequency *= lacunarity;
+    }
+
+    return total / maxValue;
+}
+
+double PerlinNoise::fade(double t)
+{
+    return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+}
+
+double PerlinNoise::lerp(double a, double b, double t)
+{
+    return a + t * (b - a);
+}
+
+double PerlinNoise::grad(int hash, double x, double y)
+{
+    switch (hash & 7)
+    {
+        case 0:  return  x + y;
+        case 1:  return  x - y;
+        case 2:  return -x + y;
+        case 3:  return -x - y;
+        case 4:  return  x;
+        case 5:  return -x;
+        case 6:  return  y;
+        case 7:  return -y;
+        default: return 0;
+    }
+}

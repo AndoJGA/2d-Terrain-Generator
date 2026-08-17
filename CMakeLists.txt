@@ -9,9 +9,6 @@ add_executable(example
         main.cpp
         perlin.cpp
         perlin.h
-        main.cpp
-        perlin.cpp
-        perlin.h
 )
 
 target_link_directories(example PRIVATE
