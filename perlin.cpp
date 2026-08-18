@@ -3,6 +3,8 @@
 #include <numeric>
 #include <algorithm>
 #include <random>
+#include <fstream>
+#include  <iostream>
 
 PerlinNoise::PerlinNoise(unsigned int seed)
 {
@@ -119,4 +121,29 @@ char elevationToChar(double e)
     if (e < 0.60) return '*';
     if (e < 0.75) return '^';
     return '#';
+}
+
+void PerlinNoise::saveToPPM(const std::string& filename, int width, int height, double scale) const
+{
+    std::ofstream file(filename, std::ios::binary);
+
+    if (!file.is_open())
+    {
+        std::cerr << "Failed to open file: " << filename << "\n";
+        return;
+    } else {
+        std::cout << "Saving to PPM file: " << filename << "\n";
+    }
+
+    file << "P6\n" << width << " " << height << "\n255\n";
+
+    for (int y = 0; y < height; ++y)
+    {
+        for (int x = 0; x < width; ++x)
+        {
+            double n = sample2D(x, y, scale);
+            unsigned char gray = static_cast<unsigned char>(n * 255.0);
+            file.put(gray); file.put(gray); file.put(gray);
+        }
+    }
 }

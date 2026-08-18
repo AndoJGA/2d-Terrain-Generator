@@ -3,6 +3,7 @@
 #include "perlin.h"
 #include <iostream>
 #include <iomanip>
+#include <filesystem>
 
 int main() {
 
@@ -11,6 +12,8 @@ int main() {
     const double scale = 0.08;
 
     PerlinNoise pn(1337);
+
+    std::cout << "Working directory: " << std::filesystem::current_path() << "\n";
 
     for (int y = 0; y < height; ++y)
     {
@@ -25,6 +28,9 @@ int main() {
         }
         std::cout << "\n";
     }
+
+    pn.saveToPPM("terrain.ppm", width, height, scale);
+    pn.saveToPPM("test_large_scale.ppm", 200, 200, 0.5);
 
     return 0;
 }

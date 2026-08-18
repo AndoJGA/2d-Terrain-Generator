@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <string>
 
 class PerlinNoise {
     public:
@@ -12,8 +13,10 @@ class PerlinNoise {
                    double persistence = 0.5, double lacunarity = 2.0) const;
 
         double sample2D(double gridX, double gridY, double scale,
-            double offsetX = 0.0, double offsetY=0.0, int octaves=4,
+            double offsetX = 0.0, double offsetY=0.0, int octaves=6,
             double persistence = 0.5, double lacunarity = 2.0) const;
+
+        void saveToPPM(const std::string& filename, int width, int height, double scale) const;
 
     private:
         std::vector<int> p;
