@@ -88,3 +88,23 @@ double PerlinNoise::grad(int hash, double x, double y)
         default: return 0;
     }
 }
+
+double islandFalloff(int x, int y, int width, int height)
+{
+    double nx = (x / (double)(width - 1)) * 2.0 - 1.0;
+    double ny = (y / (double)(height - 1)) * 2.0 - 1.0;
+
+    double dist = std::sqrt(nx * nx + ny * ny) / std::sqrt(2.0);
+
+    return dist * dist * dist;
+}
+
+char elevationToChar(double e)
+{
+    if (e < 0.30) return ' ';
+    if (e < 0.40) return '.';
+    if (e < 0.45) return '"';
+    if (e < 0.60) return '*';
+    if (e < 0.75) return '^';
+    return '#';
+}

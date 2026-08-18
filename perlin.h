@@ -2,20 +2,23 @@
 
 #include <vector>
 
-class PerlinNoise
-{
-public:
-    explicit PerlinNoise(unsigned int seed = 0);
+class PerlinNoise {
+    public:
+        explicit PerlinNoise(unsigned int seed = 0);
 
-    double noise(double x, double y) const;
-    double noise01(double x, double y) const;
-    double fbm(double x, double y, int octaves = 4,
-               double persistence = 0.5, double lacunarity = 2.0) const;
+        double noise(double x, double y) const;
+        double noise01(double x, double y) const;
+        double fbm(double x, double y, int octaves = 4,
+                   double persistence = 0.5, double lacunarity = 2.0) const;
 
-private:
-    std::vector<int> p;
+    private:
+        std::vector<int> p;
 
-    static double fade(double t);
-    static double lerp(double a, double b, double t);
-    static double grad(int hash, double x, double y);
+        static double fade(double t);
+        static double lerp(double a, double b, double t);
+        static double grad(int hash, double x, double y);
 };
+
+double islandFalloff(int x, int y, int width, int height);
+
+char elevationToChar(double e);
