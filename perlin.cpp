@@ -63,6 +63,18 @@ double PerlinNoise::fbm(double x, double y, int octaves,
     return total / maxValue;
 }
 
+double PerlinNoise::sample2D(double gridX, double gridY, double scale,
+                              double offsetX, double offsetY,
+                              int octaves, double persistence,
+                              double lacunarity) const
+{
+    double sx = (gridX + offsetX) * scale;
+    double sy = (gridY + offsetY) * scale;
+
+    double raw = fbm(sx, sy, octaves, persistence, lacunarity); // -1 .. 1
+    return (raw + 1.0) * 0.5;                                   // 0 .. 1
+}
+
 double PerlinNoise::fade(double t)
 {
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);

@@ -16,7 +16,7 @@ int main() {
     {
         for (int x = 0; x < width; ++x)
         {
-            double n = (pn.fbm(x * scale, y * scale) + 1.0) * 0.5;
+            double n = pn.sample2D(x, y, scale);
             double f = islandFalloff(x, y, width, height);
 
             double elevation = std::clamp(n-f, 0.0, 1.0);

@@ -11,6 +11,10 @@ class PerlinNoise {
         double fbm(double x, double y, int octaves = 4,
                    double persistence = 0.5, double lacunarity = 2.0) const;
 
+        double sample2D(double gridX, double gridY, double scale,
+            double offsetX = 0.0, double offsetY=0.0, int octaves=4,
+            double persistence = 0.5, double lacunarity = 2.0) const;
+
     private:
         std::vector<int> p;
 
