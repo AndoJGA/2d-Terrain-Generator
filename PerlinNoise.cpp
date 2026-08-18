@@ -1,4 +1,4 @@
-#include "perlin.h"
+#include "PerlinNoise.h"
 #include <cmath>
 #include <numeric>
 #include <algorithm>
