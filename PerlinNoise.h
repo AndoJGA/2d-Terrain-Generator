@@ -9,7 +9,7 @@ class PerlinNoise {
 
         double noise(double x, double y) const;
         double noise01(double x, double y) const;
-        double fbm(double x, double y, int octaves = 4,
+        double fbm(double x, double y, int octaves = 6,
                    double persistence = 0.5, double lacunarity = 2.0) const;
 
         double sample2D(double gridX, double gridY, double scale,
