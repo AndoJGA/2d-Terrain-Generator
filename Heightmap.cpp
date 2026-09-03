@@ -17,6 +17,9 @@ HeightMap::HeightMap(const TerrainConfig& config)
                                     config.octaves, config.persistence,
                                     config.lacunarity);
 
+            // Apply Land Bias modifier
+            n = std::clamp(n + config.landBias, 0.0, 1.0);
+
             if (config.useIslandFalloff)
             {
                 double nx = (x / (double)(width - 1)) * 2.0 - 1.0;
@@ -31,6 +34,9 @@ HeightMap::HeightMap(const TerrainConfig& config)
         }
     }
 }
+
+HeightMap::HeightMap(int w, int h, const std::vector<double>& rawData)
+    : width(w), height(h), values(rawData) {}
 
 double HeightMap::at(int x, int y) const
 {

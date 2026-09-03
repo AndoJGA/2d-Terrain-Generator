@@ -6,16 +6,20 @@
 #include <algorithm>
 #include <string>
 
+// Dear ImGui includes
+#include "imgui.h"
+#include "imgui_impl_glut.h"
+#include "imgui_impl_opengl2.h"
+
 namespace
 {
     HeightMap* g_terrain = nullptr;
+    TerrainConfig g_config;
 
     float camX = 0.0f;
     float camY = 0.0f;
     float camZoom = 1.0f;
 
-    // Size of the visible ortho box, aspect-corrected to match the window --
-    // NOT the terrain size. Recomputed every reshape.
     float g_viewW = 0.0f;
     float g_viewH = 0.0f;
 
@@ -23,26 +27,47 @@ namespace
     std::vector<float> g_colorData;
     int g_vertexCount = 0;
 
-    int g_frameCount = 0;
-    int g_lastFpsTime = 0;
-
-    void heightToColor(double e, float& r, float& g, float& b)
+    void heightToColor(double e, ColorPreset preset, float& r, float& g, float& b)
     {
-        if (e < 0.18)      { r = 0.05f; g = 0.10f; b = 0.35f; } // deep water
-        else if (e < 0.28) { r = 0.10f; g = 0.20f; b = 0.55f; } // water
-        else if (e < 0.35) { r = 0.20f; g = 0.40f; b = 0.75f; } // shallow water
-        else if (e < 0.40) { r = 0.35f; g = 0.60f; b = 0.85f; } // shoreline
-        else if (e < 0.45) { r = 0.85f; g = 0.80f; b = 0.55f; } // wet sand
-        else if (e < 0.50) { r = 0.90f; g = 0.85f; b = 0.60f; } // dry sand
-        else if (e < 0.60) { r = 0.45f; g = 0.70f; b = 0.30f; } // light grass
-        else if (e < 0.70) { r = 0.25f; g = 0.55f; b = 0.20f; } // grass
-        else if (e < 0.80) { r = 0.35f; g = 0.40f; b = 0.30f; } // forest
-        else if (e < 0.90) { r = 0.50f; g = 0.45f; b = 0.40f; } // rock
-        else               { r = 0.92f; g = 0.92f; b = 0.92f; } // snow
+        switch (preset)
+        {
+            case PRESET_DESERT:
+                if (e < 0.35)      { r = 0.15f; g = 0.45f; b = 0.65f; } // Oasis
+                else if (e < 0.65) { r = 0.85f; g = 0.70f; b = 0.40f; } // Sand
+                else               { r = 0.65f; g = 0.40f; b = 0.20f; } // Canyon Rock
+                break;
+
+            case PRESET_VOLCANIC:
+                if (e < 0.30)      { r = 0.90f; g = 0.20f; b = 0.00f; } // Lava
+                else if (e < 0.70) { r = 0.15f; g = 0.15f; b = 0.15f; } // Ash/Obsidian
+                else               { r = 0.35f; g = 0.35f; b = 0.35f; } // Volcanic Peak
+                break;
+
+            case PRESET_ALPS:
+                if (e < 0.40)      { r = 0.10f; g = 0.30f; b = 0.50f; } // Alpine Lake
+                else if (e < 0.70) { r = 0.20f; g = 0.50f; b = 0.25f; } // Dark Pine Forest
+                else               { r = 0.95f; g = 0.95f; b = 0.98f; } // Snow
+                break;
+
+            case PRESET_ALIEN:
+                if (e < 0.35)      { r = 0.50f; g = 0.00f; b = 0.50f; } // Purple Water
+                else if (e < 0.65) { r = 0.00f; g = 0.80f; b = 0.60f; } // Cyan Vegetation
+                else               { r = 0.90f; g = 0.20f; b = 0.50f; } // Magenta Peaks
+                break;
+
+            case PRESET_DEFAULT:
+            default:
+                if (e < 0.35)      { r = 0.10f; g = 0.20f; b = 0.55f; } // Deep Water
+                else if (e < 0.45) { r = 0.90f; g = 0.85f; b = 0.60f; } // Sand
+                else if (e < 0.75) { r = 0.25f; g = 0.55f; b = 0.20f; } // Grass
+                else               { r = 0.90f; g = 0.90f; b = 0.90f; } // Snow
+                break;
+        }
     }
 
     void rebuildMesh()
     {
+        if (!g_terrain) return;
         int w = g_terrain->getWidth();
         int h = g_terrain->getHeight();
 
@@ -57,16 +82,13 @@ namespace
             {
                 double e = g_terrain->at(x, y);
                 float r, g, b;
-                heightToColor(e, r, g, b);
+                heightToColor(e, g_config.preset, r, g, b);
 
-                float fx = (float)x;
-                float fy = (float)y;
+                float fx = (float)x, fy = (float)y;
 
                 float quadVerts[4][2] = {
-                    { fx,        fy },
-                    { fx + 1.0f, fy },
-                    { fx + 1.0f, fy + 1.0f },
-                    { fx,        fy + 1.0f }
+                    { fx, fy }, { fx + 1.0f, fy },
+                    { fx + 1.0f, fy + 1.0f }, { fx, fy + 1.0f }
                 };
 
                 for (int i = 0; i < 4; ++i)
@@ -79,51 +101,85 @@ namespace
                 }
             }
         }
-
         g_vertexCount = w * h * 4;
     }
 
-    // Keeps camZoom/camX/camY inside valid ranges: never zoomed out past
-    // "whole terrain visible", never panned past an edge.
-    void clampCamera()
+    void updateTerrainData()
     {
-        float terrainW = (float)g_terrain->getWidth();
-        float terrainH = (float)g_terrain->getHeight();
-
-        float minZoomX = g_viewW / terrainW;
-        float minZoomY = g_viewH / terrainH;
-        float minZoom = std::min(minZoomX, minZoomY);   // <-- was std::max
-        if (camZoom < minZoom) camZoom = minZoom;
-
-        float visibleW = g_viewW / camZoom;
-        float visibleH = g_viewH / camZoom;
-
-        float maxCamX = std::max(0.0f, terrainW - visibleW);
-        float maxCamY = std::max(0.0f, terrainH - visibleH);
-
-        camX = std::clamp(camX, 0.0f, maxCamX);
-        camY = std::clamp(camY, 0.0f, maxCamY);
-    }
-
-    void updateFps()
-    {
-        g_frameCount++;
-        int now = glutGet(GLUT_ELAPSED_TIME); // milliseconds
-        int elapsed = now - g_lastFpsTime;
-
-        if (elapsed >= 1000) // update once per second, not every frame
-        {
-            float fps = g_frameCount * 1000.0f / elapsed;
-            std::string title = "Island Terrain - 2D Renderer | FPS: " + std::to_string((int)fps);
-            glutSetWindowTitle(title.c_str());
-
-            g_frameCount = 0;
-            g_lastFpsTime = now;
-        }
+        if (g_terrain) delete g_terrain;
+        g_terrain = new HeightMap(g_config);
+        rebuildMesh();
     }
 
     void display()
     {
+        int winWidth = glutGet(GLUT_WINDOW_WIDTH);
+        int winHeight = glutGet(GLUT_WINDOW_HEIGHT);
+
+        if (winWidth <= 0 || winHeight <= 0) return;
+
+        ImGuiIO& io = ImGui::GetIO();
+        io.DisplaySize = ImVec2((float)winWidth, (float)winHeight);
+
+        // 1. Start the ImGui frame
+        ImGui_ImplOpenGL2_NewFrame();
+        ImGui_ImplGLUT_NewFrame();
+        ImGui::NewFrame();
+
+        // 2. Build ImGui Controls Window
+        ImGui::Begin("Terrain Control Panel");
+
+        if (ImGui::Button("Random Seed")) {
+            g_config.seed = std::random_device{}();
+            updateTerrainData();
+        }
+        ImGui::SameLine();
+        if (ImGui::InputInt("Seed", (int*)&g_config.seed)) {
+            updateTerrainData();
+        }
+
+        if (ImGui::SliderFloat("Land Bias", (float*)&g_config.landBias, -0.4f, 0.4f)) {
+            updateTerrainData();
+        }
+
+        if (ImGui::SliderInt("Octaves", &g_config.octaves, 1, 10)) {
+            updateTerrainData();
+        }
+
+        if (ImGui::Checkbox("Island Falloff", &g_config.useIslandFalloff)) {
+            updateTerrainData();
+        }
+
+        const char* presets[] = { "Default", "Desert", "Volcanic", "Alps", "Alien" };
+        if (ImGui::Combo("Preset", (int*)&g_config.preset, presets, IM_ARRAYSIZE(presets))) {
+            rebuildMesh();
+        }
+
+        ImGui::Separator();
+
+        static char filename[64] = "terrain.ppm";
+        ImGui::InputText("File", filename, 64);
+
+        if (ImGui::Button("Save PPM")) {
+            PerlinNoise pn(g_config.seed);
+            pn.saveToPPM(filename, g_config.width, g_config.height, g_config.scale);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Load PPM")) {
+            std::vector<double> ppmData;
+            int w, h;
+            if (loadFromPPM(filename, ppmData, w, h)) {
+                g_config.width = w;
+                g_config.height = h;
+                delete g_terrain;
+                g_terrain = new HeightMap(w, h, ppmData);
+                rebuildMesh();
+            }
+        }
+
+        ImGui::End();
+
+        // 3. Render terrain using standard OpenGL calls
         glClear(GL_COLOR_BUFFER_BIT);
         glLoadIdentity();
 
@@ -141,99 +197,69 @@ namespace
         glDisableClientState(GL_VERTEX_ARRAY);
         glDisableClientState(GL_COLOR_ARRAY);
 
+        // 4. End ImGui Frame and Submit Render Commands
+        ImGui::Render();
+        ImGui_ImplOpenGL2_RenderDrawData(ImGui::GetDrawData());
+
         glutSwapBuffers();
-
-        updateFps();
-    }
-
-    void idle()
-    {
-        glutPostRedisplay();
     }
 
     void reshape(int w, int h)
     {
         glViewport(0, 0, w, h);
 
+        if (w > 0 && h > 0) {
+            ImGuiIO& io = ImGui::GetIO();
+            io.DisplaySize = ImVec2((float)w, (float)h);
+        }
+
+        if (!g_terrain) return;
+
         float windowAspect = (float)w / (float)h;
         float terrainW = (float)g_terrain->getWidth();
         float terrainH = (float)g_terrain->getHeight();
-        float terrainAspect = terrainW / terrainH;
 
-        if (windowAspect > terrainAspect)
-        {
-            g_viewH = terrainH;
-            g_viewW = terrainH * windowAspect;
-        }
-        else
-        {
-            g_viewW = terrainW;
-            g_viewH = terrainW / windowAspect;
-        }
-
-        // Center the projection box around the terrain instead of anchoring
-        // it at (0,0) -- splits any extra letterbox space evenly on both
-        // sides instead of only ever growing on the right/bottom.
-        float offsetX = (g_viewW - terrainW) / 2.0f;
-        float offsetY = (g_viewH - terrainH) / 2.0f;
+        g_viewW = terrainW;
+        g_viewH = terrainW / windowAspect;
 
         glMatrixMode(GL_PROJECTION);
         glLoadIdentity();
-        gluOrtho2D(-offsetX, terrainW + offsetX, terrainH + offsetY, -offsetY);
+        gluOrtho2D(0, terrainW, terrainH, 0);
         glMatrixMode(GL_MODELVIEW);
-
-        clampCamera();
     }
-
-    void specialKeys(int key, int, int)
-    {
-        float panSpeed = 2.0f / camZoom;
-
-        if (key == GLUT_KEY_LEFT)  camX -= panSpeed;
-        if (key == GLUT_KEY_RIGHT) camX += panSpeed;
-        if (key == GLUT_KEY_UP)    camY -= panSpeed;
-        if (key == GLUT_KEY_DOWN)  camY += panSpeed;
-
-        clampCamera();
-        glutPostRedisplay();
-    }
-
-    void keyboard(unsigned char key, int, int)
-    {
-        if (key == '+' || key == '=') camZoom *= 1.1f;
-        if (key == '-' || key == '_') camZoom /= 1.1f;
-        if (key == 27) glutLeaveMainLoop();
-
-        clampCamera();
-        glutPostRedisplay();
-    }
-}
+} // namespace
 
 void runRenderer(int argc, char** argv, const TerrainConfig& config)
 {
-    std::cout << "Using seed: " << config.seed << "\n";
-
-    g_terrain = new HeightMap(config);
+    g_config = config;
+    g_terrain = new HeightMap(g_config);
 
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB);
-    glutInitWindowSize(600, 600);
-    glutCreateWindow("Island Terrain - 2D Renderer");
+    glutInitWindowSize(800, 800);
+    glutCreateWindow("Terrain Generator - Interactive ImGui Suite");
 
-    glClearColor(0.05f, 0.10f, 0.35f, 1.0f);
+    // Initialize Dear ImGui
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGui::StyleColorsDark();
+
+    ImGui_ImplGLUT_Init();
+    ImGui_ImplOpenGL2_Init();
+    ImGui_ImplGLUT_InstallFuncs();
 
     rebuildMesh();
 
-    g_lastFpsTime = glutGet(GLUT_ELAPSED_TIME);
-
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
-    glutSpecialFunc(specialKeys);
-    glutKeyboardFunc(keyboard);
-    glutIdleFunc(idle);
+    glutIdleFunc([]() { glutPostRedisplay(); });
 
     glutMainLoop();
 
+    // ImGui Cleanup
+    ImGui_ImplOpenGL2_Shutdown();
+    ImGui_ImplGLUT_Shutdown();
+    ImGui::DestroyContext();
+
     delete g_terrain;
-    g_terrain = nullptr;
 }

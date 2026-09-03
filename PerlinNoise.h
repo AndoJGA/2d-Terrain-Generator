@@ -29,3 +29,5 @@ class PerlinNoise {
 double islandFalloff(int x, int y, int width, int height);
 
 char elevationToChar(double e);
+
+bool loadFromPPM(const std::string& filename, std::vector<double>& outData, int& outW, int& outH);

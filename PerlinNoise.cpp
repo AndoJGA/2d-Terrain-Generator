@@ -19,11 +19,11 @@ PerlinNoise::PerlinNoise(unsigned int seed)
 
 double PerlinNoise::noise(double x, double y) const
 {
-    int X = static_cast<int>(std::floor(x)) & 255;
-    int Y = static_cast<int>(std::floor(y)) & 255;
+    int const X = static_cast<int>(std::floor(x)) & 255;
+    int const Y = static_cast<int>(std::floor(y)) & 255;
 
-    double xf = x - std::floor(x);
-    double yf = y - std::floor(y);
+    double const xf = x - std::floor(x);
+    double const yf = y - std::floor(y);
 
     double u = fade(xf);
     double v = fade(yf);
@@ -146,4 +146,29 @@ void PerlinNoise::saveToPPM(const std::string& filename, int width, int height, 
             file.put(gray); file.put(gray); file.put(gray);
         }
     }
+}
+
+bool loadFromPPM(const std::string& filename, std::vector<double>& outData, int& outW, int& outH)
+{
+    std::ifstream file(filename, std::ios::binary);
+    if (!file.is_open()) return false;
+
+    std::string header;
+    file >> header;
+    if (header != "P6") return false;
+
+    file >> outW >> outH;
+    int maxVal;
+    file >> maxVal;
+    file.ignore(256, '\n');
+
+    outData.resize(outW * outH);
+    for (int i = 0; i < outW * outH; ++i)
+    {
+        unsigned char r = file.get();
+        file.get(); // g
+        file.get(); // b
+        outData[i] = r / 255.0; // Normalize grayscale back to double 0.0 - 1.0
+    }
+    return true;
 }
