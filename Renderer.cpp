@@ -5,11 +5,14 @@
 #include <vector>
 #include <algorithm>
 #include <string>
+#include <filesystem>
 
 // Dear ImGui includes
 #include "imgui.h"
 #include "imgui_impl_glut.h"
 #include "imgui_impl_opengl2.h"
+
+namespace fs = std::filesystem;
 
 namespace
 {
@@ -161,11 +164,16 @@ namespace
         ImGui::InputText("File", filename, 64);
 
         if (ImGui::Button("Save PPM")) {
+            fs::create_directories("saves");
+            std::string savePath = std::string("saves/") + filename;
+
             PerlinNoise pn(g_config.seed);
-            pn.saveToPPM(filename, g_config.width, g_config.height, g_config.scale);
+            pn.saveToPPM(savePath, g_config.width, g_config.height, g_config.scale);
         }
         ImGui::SameLine();
         if (ImGui::Button("Load PPM")) {
+            std::string loadPath = (fs::path("saves") / filename).string();
+            
             std::vector<double> ppmData;
             int w, h;
             if (loadFromPPM(filename, ppmData, w, h)) {

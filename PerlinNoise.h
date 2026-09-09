@@ -16,7 +16,7 @@ class PerlinNoise {
             double offsetX = 0.0, double offsetY=0.0, int octaves=6,
             double persistence = 0.5, double lacunarity = 2.0) const;
 
-        void saveToPPM(const std::string& filename, int width, int height, double scale) const;
+        void saveToPPM(const std::string& filepath, int width, int height, double scale) const;
 
     private:
         std::vector<int> p;
