@@ -6,6 +6,14 @@
 #include <fstream>
 #include  <iostream>
 
+#include <sys/stat.h>
+#if defined(_WIN32)
+#include <direct.h>
+#define MKDIR(dir) _mkdir(dir)
+#else
+#define MKDIR(dir) mkdir(dir, 0755)
+#endif
+
 PerlinNoise::PerlinNoise(unsigned int seed)
 {
     p.resize(256);
@@ -125,6 +133,12 @@ char elevationToChar(double e)
 
 void PerlinNoise::saveToPPM(const std::string& filename, int width, int height, double scale) const
 {
+    size_t lastSlash = filename.find_last_of("/\\");
+    if (lastSlash != std::string::npos)
+    {
+        std::string dir = filename.substr(0, lastSlash);
+        MKDIR(dir.c_str());
+    }
     std::ofstream file(filename, std::ios::binary);
 
     if (!file.is_open())
@@ -146,6 +160,7 @@ void PerlinNoise::saveToPPM(const std::string& filename, int width, int height, 
             file.put(gray); file.put(gray); file.put(gray);
         }
     }
+    file.close();
 }
 
 bool loadFromPPM(const std::string& filename, std::vector<double>& outData, int& outW, int& outH)
